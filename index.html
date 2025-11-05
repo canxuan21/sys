@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>茭白呼吸方式探究实验方案评价系统</title>
+  <!-- Tailwind CSS v3 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <!-- Tesseract.js for OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#1e40af',
+            secondary: '#3b82f6',
+            accent: '#f59e0b',
+            success: '#10b981',
+            warning: '#f59e0b',
+            danger: '#ef4444',
+            light: '#f3f4f6',
+            dark: '#1f2937'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .transition-all {
+        transition-property: all;
+        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        transition-duration: 150ms;
+      }
+      .shadow-hover {
+        @apply transition-all hover:shadow-lg hover:-translate-y-1;
+      }
+      .btn-primary {
+        @apply bg-primary text-white px-6 py-3 rounded-md hover:bg-blue-700 transition-all;
+      }
+      .btn-secondary {
+        @apply bg-secondary text-white px-6 py-3 rounded-md hover:bg-blue-500 transition-all;
+      }
+      .btn-accent {
+        @apply bg-accent text-white px-6 py-3 rounded-md hover:bg-yellow-500 transition-all;
+      }
+      .input-field {
+        @apply border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500;
+      }
+      .card {
+        @apply bg-white rounded-lg shadow-md p-6;
+      }
+      .badge {
+        @apply inline-block px-2 py-1 text-xs font-semibold rounded-full;
+      }
+      .badge-success {
+        @apply bg-green-100 text-green-800;
+      }
+      .badge-warning {
+        @apply bg-yellow-100 text-yellow-800;
+      }
+      .badge-danger {
+        @apply bg-red-100 text-red-800;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <header class="bg-primary text-white shadow-md">
+    <div class="container mx-auto px-4 py-6">
+      <h1 class="text-3xl font-bold text-center">茭白呼吸方式探究实验方案评价系统</h1>
+      <p class="text-center mt-2 text-blue-100">基于AI的实验方案自动评分系统</p>
+    </div>
+  </header>
+
+  <main class="container mx-auto px-4 py-8">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <!-- 左侧：图片上传区域 -->
+      <div class="lg:col-span-1">
+        <div class="card h-full">
+          <h2 class="text-xl font-bold mb-4 text-primary flex items-center">
+            <i class="fa fa-upload mr-2"></i> 图片上传
+          </h2>
+          
+          <div class="mb-6">
+            <label for="imageUpload" class="block text-gray-700 text-sm font-medium mb-2">
+              选择实验方案图片
+            </label>
+            <input type="file" id="imageUpload" accept="image/*" class="input-field w-full">
+            <p class="mt-1 text-xs text-gray-500">支持JPG、PNG等图片格式</p>
+          </div>
+          
+          <div class="mb-6">
+            <button id="uploadBtn" class="btn-primary w-full flex justify-center items-center">
+              <i class="fa fa-cloud-upload mr-2"></i> 上传并识别
+            </button>
+          </div>
+          
+          <div class="mb-6">
+            <h3 class="text-lg font-semibold mb-2 text-gray-700">图片预览</h3>
+            <div id="imagePreview" class="border-2 border-dashed border-gray-300 rounded-lg p-4 h-64 flex items-center justify-center bg-gray-50">
+              <p class="text-gray-500 text-center">上传图片后将显示在这里</p>
+            </div>
+          </div>
+          
+          <div id="ocrStatus" class="hidden">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-lg font-semibold text-gray-700">识别状态</h3>
+              <span id="ocrProgress" class="badge badge-warning">处理中...</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2.5">
+              <div id="ocrProgressBar" class="bg-blue-600 h-2.5 rounded-full" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 中间：识别结果和评分区域 -->
+      <div class="lg:col-span-2">
+        <div class="card mb-8">
+          <h2 class="text-xl font-bold mb-4 text-primary flex items-center">
+            <i class="fa fa-file-text mr-2"></i> 识别结果
+          </h2>
+          
+          <div id="recognitionResult" class="hidden">
+            <div class="mb-4">
+              <h3 class="text-lg font-semibold mb-2 text-gray-700">提取的文字内容</h3>
+              <div id="extractedText" class="bg-gray-50 p-4 rounded-md border border-gray-200 h-40 overflow-y-auto text-sm">
+                <!-- 识别的文字将显示在这里 -->
+              </div>
+            </div>
+            
+            <div class="flex justify-end">
+              <button id="scoreBtn" class="btn-accent flex items-center">
+                <i class="fa fa-calculator mr-2"></i> 开始评分
+              </button>
+            </div>
+          </div>
+          
+          <div id="noRecognitionMessage" class="text-center py-8">
+            <i class="fa fa-info-circle text-gray-400 text-4xl mb-2"></i>
+            <p class="text-gray-500">请上传实验方案图片并点击"上传并识别"按钮</p>
+          </div>
+        </div>
+        
+        <!-- 评分结果区域 -->
+        <div id="scoringResult" class="card hidden">
+          <h2 class="text-xl font-bold mb-4 text-primary flex items-center">
+            <i class="fa fa-star mr-2"></i> 评分结果
+          </h2>
+          
+          <div class="mb-6">
+            <div class="flex justify-between items-center mb-2">
+              <h3 class="text-lg font-semibold text-gray-700">总得分</h3>
+              <div class="flex items-center">
+                <span id="totalScore" class="text-3xl font-bold text-primary">0</span>
+                <span class="text-gray-500 ml-1">/ 100</span>
+              </div>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-4">
+              <div id="totalScoreBar" class="bg-blue-600 h-4 rounded-full" style="width: 0%"></div>
+            </div>
+          </div>
+          
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">评价维度</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">具体指标</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">评分标准</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">学生表现分析</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">得分</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white divide-y divide-gray-200" id="scoringTableBody">
+                <!-- 评分表格内容将通过JavaScript动态生成 -->
+              </tbody>
+            </table>
+          </div>
+          
+          <div class="mt-6">
+            <h3 class="text-lg font-semibold mb-2 text-gray-700">修改意见</h3>
+            <div id="feedback" class="bg-gray-50 p-4 rounded-md border border-gray-200">
+              <!-- 修改意见将显示在这里 -->
+            </div>
+          </div>
+          
+          <div class="mt-6 flex justify-end">
+            <button id="resetBtn" class="btn-secondary flex items-center">
+              <i class="fa fa-refresh mr-2"></i> 重新上传
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="bg-gray-800 text-white py-6 mt-12">
+    <div class="container mx-auto px-4 text-center">
+      <p>© 2025 茭白呼吸方式探究实验方案评价系统 | 基于AI的实验方案自动评分系统</p>
+    </div>
+  </footer>
+
+  <script>
+    // 全局变量
+    let extractedText = '';
+    let scoringResults = [];
+    let worker = null; // Tesseract worker实例，用于预加载
+    
+    // DOM元素
+    const imageUpload = document.getElementById('imageUpload');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const imagePreview = document.getElementById('imagePreview');
+    const ocrStatus = document.getElementById('ocrStatus');
+    const ocrProgress = document.getElementById('ocrProgress');
+    const ocrProgressBar = document.getElementById('ocrProgressBar');
+    const recognitionResult = document.getElementById('recognitionResult');
+    const noRecognitionMessage = document.getElementById('noRecognitionMessage');
+    const extractedTextEl = document.getElementById('extractedText');
+    const scoreBtn = document.getElementById('scoreBtn');
+    const scoringResult = document.getElementById('scoringResult');
+    const totalScore = document.getElementById('totalScore');
+    const totalScoreBar = document.getElementById('totalScoreBar');
+    const scoringTableBody = document.getElementById('scoringTableBody');
+    const feedback = document.getElementById('feedback');
+    const resetBtn = document.getElementById('resetBtn');
+    
+    // 评分标准数据
+    const scoringCriteria = [
+      {
+        dimension: '装置连接合理性（25分）',
+        indicators: [
+          {
+            name: '组件完整性',
+            standard: '需包含 H₂O₂+MnO₂（氧气源）、茭白块（实验材料）、酸性重铬酸钾（酒精检测）、溴麝香草酚蓝（CO₂检测）及四通阀/两通阀',
+            fullScore: 25,
+            keywords: ['H₂O₂+MnO₂', '氧气源', '茭白块', '酸性重铬酸钾', '酒精检测', '溴麝香草酚蓝', 'CO₂检测', '四通阀', '两通阀']
+          },
+          {
+            name: '管路密封性与操作性',
+            standard: '连接需确保气体/液体可定向流动，阀门开关设计便于控制实验流程',
+            fullScore: 25,
+            keywords: ['气体流动', '液体流动', '阀门开关', '控制流程']
+          }
+        ]
+      },
+      {
+        dimension: '组别设置合理性（25分）',
+        indicators: [
+          {
+            name: '实验组与对照组的区分度',
+            standard: '需设置有氧组（通氧）、无氧组（不通氧）、空白对照组（煮熟茭白，排除无关变量）',
+            fullScore: 25,
+            keywords: ['有氧组', '通氧', '无氧组', '不通氧', '空白对照组', '煮熟茭白']
+          },
+          {
+            name: '单一变量控制',
+            standard: '每组仅自变量（氧气有无、茭白活性）不同，其他条件（试剂、装置）一致',
+            fullScore: 25,
+            keywords: ['单一变量', '自变量', '氧气有无', '茭白活性', '条件一致']
+          }
+        ]
+      },
+      {
+        dimension: '试剂添加正确性（20分）',
+        indicators: [
+          {
+            name: '试剂与检测目标的匹配度',
+            standard: 'H₂O₂+MnO₂（产氧）、酸性重铬酸钾（酒精）、溴麝香草酚蓝（CO₂）需对应检测目标',
+            fullScore: 20,
+            keywords: ['H₂O₂+MnO₂产氧', '酸性重铬酸钾酒精', '溴麝香草酚蓝CO₂']
+          },
+          {
+            name: '试剂添加的规范性',
+            standard: '试剂添加需确保检测的有效性（如酸性重铬酸钾需与茭白呼吸产物直接接触）',
+            fullScore: 20,
+            keywords: ['直接接触', '有效性', '规范性']
+          }
+        ]
+      },
+      {
+        dimension: '实验操作规范性（30分）',
+        indicators: [
+          {
+            name: '有氧组与空白对照组的氧气通入',
+            standard: '需明确"有氧组和空白对照组通入氧气，无氧组不做处理"的操作要求',
+            fullScore: 30,
+            keywords: ['有氧组通氧', '空白对照组通氧', '无氧组不通氧']
+          },
+          {
+            name: '实验流程的逻辑性',
+            standard: '需遵循"连接装置→控制氧气→检测产物"的流程，步骤无跳跃或遗漏',
+            fullScore: 30,
+            keywords: ['连接装置', '控制氧气', '检测产物', '流程逻辑']
+          }
+        ]
+      }
+    ];
+    
+    // 初始化
+    async function init() {
+      // 预加载Tesseract.js worker和语言包
+      try {
+        console.log('预加载语言包...');
+        // 创建页面worker实例
+        worker = await Tesseract.createWorker('chi_sim', 1, {
+          logger: m => {
+            console.log('预加载进度:', m);
+          }
+        });
+        
+        // 设置识别参数，提高速度
+        await worker.setParameters({
+          tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+          tessedit_ocr_engine_mode: Tesseract.OEM.LSTM_ONLY,
+          load_system_dawg: 0,
+          load_freq_dawg: 0,
+          load_unambig_dawg: 0,
+          load_punc_dawg: 0,
+          load_number_dawg: 0,
+          load_fixed_length_dawgs: 0,
+          load_bigram_dawg: 0,
+          wordrec_enable_assoc: 0,
+          classify_enable_learning: 0,
+          classify_enable_adaptive_matcher: 0
+        });
+        
+        console.log('语言包预加载完成');
+      } catch (error) {
+        console.error('预加载失败:', error);
+      }
+      
+      // 图片上传事件
+      imageUpload.addEventListener('change', handleImageSelect);
+      
+      // 添加触摸事件支持
+      if (isTouchDevice()) {
+        // 上传按钮触摸事件
+        uploadBtn.addEventListener('touchstart', handleButtonTouch);
+        uploadBtn.addEventListener('touchend', handleUpload);
+        
+        // 评分按钮触摸事件
+        scoreBtn.addEventListener('touchstart', handleButtonTouch);
+        scoreBtn.addEventListener('touchend', handleScore);
+        
+        // 重置按钮触摸事件
+        resetBtn.addEventListener('touchstart', handleButtonTouch);
+        resetBtn.addEventListener('touchend', async () => {
+          await handleReset();
+        });
+      } else {
+        // 上传按钮点击事件
+        uploadBtn.addEventListener('click', handleUpload);
+        
+        // 评分按钮点击事件
+        scoreBtn.addEventListener('click', handleScore);
+        
+        // 重置按钮点击事件
+        resetBtn.addEventListener('click', async () => {
+          await handleReset();
+        });
+      }
+      
+      // 页面卸载时终止worker
+      window.addEventListener('beforeunload', async () => {
+        if (worker) {
+          await worker.terminate();
+        }
+      });
+    }
+    
+    // 检测是否为触摸设备
+    function isTouchDevice() {
+      return (('ontouchstart' in window) ||
+              (navigator.maxTouchPoints > 0) ||
+              (navigator.msMaxTouchPoints > 0));
+    }
+    
+    // 检测是否为Safari浏览器
+    function isSafari() {
+      const userAgent = navigator.userAgent.toLowerCase();
+      return /safari/.test(userAgent) && !/chrome/.test(userAgent);
+    }
+    
+    // 处理按钮触摸效果
+    function handleButtonTouch(e) {
+      e.preventDefault();
+      const button = e.currentTarget;
+      if (e.type === 'touchstart') {
+        button.classList.add('opacity-80', 'transform', 'scale-95');
+      } else {
+        button.classList.remove('opacity-80', 'transform', 'scale-95');
+      }
+    }
+    
+    // 处理图片选择
+    function handleImageSelect(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = document.createElement('img');
+          img.src = e.target.result;
+          img.className = 'max-h-full max-w-full object-contain';
+          
+          imagePreview.innerHTML = '';
+          imagePreview.appendChild(img);
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+    
+    // 更新识别进度
+    function updateProgress(m) {
+      if (m.status === 'recognizing text') {
+        const progress = Math.round(95 + m.progress * 5);
+        ocrProgressBar.style.width = `${Math.min(progress, 100)}%`;
+        ocrProgress.textContent = `识别中: ${Math.min(progress, 100)}%`;
+      } else if (m.status === 'loading tesseract core') {
+        ocrProgress.textContent = '加载引擎: 60%';
+        ocrProgressBar.style.width = '60%';
+      } else if (m.status === 'initializing tesseract') {
+        ocrProgress.textContent = '初始化: 70%';
+        ocrProgressBar.style.width = '70%';
+      } else if (m.status === 'loading language traineddata') {
+        ocrProgress.textContent = '加载语言包: 80%';
+        ocrProgressBar.style.width = '80%';
+      } else if (m.status === 'initializing api') {
+        ocrProgress.textContent = '准备识别: 90%';
+        ocrProgressBar.style.width = '90%';
+      }
+    }
+    
+    // 图片预处理：缩小尺寸和调整对比度
+    function preprocessImage(image, maxWidth = 800, maxHeight = 800) {
+      return new Promise((resolve, reject) => {
+        try {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          
+          // 计算新尺寸，保持宽高比
+          let width = image.width;
+          let height = image.height;
+          
+          if (width > maxWidth || height > maxHeight) {
+            const ratio = Math.min(maxWidth / width, maxHeight / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          
+          canvas.width = width;
+          canvas.height = height;
+          
+          // 绘制图像
+          ctx.drawImage(image, 0, 0, width, height);
+          
+          // 调整对比度
+          ctx.globalCompositeOperation = 'multiply';
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+          ctx.fillRect(0, 0, width, height);
+          ctx.globalCompositeOperation = 'screen';
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+          ctx.fillRect(0, 0, width, height);
+          ctx.globalCompositeOperation = 'source-over';
+          
+          // 转换为Blob
+          canvas.toBlob((blob) => {
+            resolve(blob);
+          }, 'image/jpeg', 0.8);
+        } catch (error) {
+          reject(error);
+        }
+      });
+    }
+    
+    // 处理上传
+    async function handleUpload() {
+      const file = imageUpload.files[0];
+      if (!file) {
+        alert('请先选择图片');
+        return;
+      }
+      
+      // 显示OCR状态
+      ocrStatus.classList.remove('hidden');
+      ocrProgress.textContent = '预处理中...';
+      ocrProgressBar.style.width = '0%';
+      
+      try {
+        // 读取图片
+        const reader = new FileReader();
+        const imageLoadPromise = new Promise((resolve, reject) => {
+          reader.onload = function(e) {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = e.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        
+        const image = await imageLoadPromise;
+        
+        // 更新进度
+        ocrProgress.textContent = '预处理中: 30%';
+        ocrProgressBar.style.width = '30%';
+        
+        // 图片预处理
+        const processedBlob = await preprocessImage(image);
+        
+        // 更新进度
+        ocrProgress.textContent = '加载语言包...';
+        ocrProgressBar.style.width = '50%';
+        
+        // 使用Tesseract.js进行OCR - 兼容iOS Safari
+        let text = '';
+        if (isSafari()) {
+          // Safari浏览器使用简化配置
+          console.log('使用Safari兼容模式');
+          
+          // 创建新的worker实例
+          const safariWorker = await Tesseract.createWorker('chi_sim', 1, {
+            logger: m => {
+              console.log(m);
+              updateProgress(m);
+            }
+          });
+          
+          // 设置简化的识别参数，提高兼容性
+          await safariWorker.setParameters({
+            tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+            tessedit_ocr_engine_mode: Tesseract.OEM.LSTM_ONLY,
+            load_system_dawg: 0,
+            load_freq_dawg: 0,
+            load_unambig_dawg: 0,
+            load_punc_dawg: 0,
+            load_number_dawg: 0,
+            load_fixed_length_dawgs: 0,
+            load_bigram_dawg: 0,
+            wordrec_enable_assoc: 0,
+            classify_enable_learning: 0,
+            classify_enable_adaptive_matcher: 0
+          });
+          
+          // 执行识别
+          const { data } = await safariWorker.recognize(processedBlob);
+          text = data.text;
+          
+          // 立即终止worker，避免内存泄漏
+          await safariWorker.terminate();
+        } else if (worker) {
+          // 其他浏览器使用预加载的worker
+          // 更新进度
+          ocrProgress.textContent = '准备识别: 95%';
+          ocrProgressBar.style.width = '95%';
+          
+          // 执行识别
+          const { data } = await worker.recognize(processedBlob);
+          text = data.text;
+        } else {
+          // 如果预加载失败，创建新的worker
+          const tempWorker = await Tesseract.createWorker('chi_sim', 1, {
+            logger: m => {
+              console.log(m);
+              updateProgress(m);
+            }
+          });
+          
+          // 设置识别参数
+          await tempWorker.setParameters({
+            tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+            tessedit_ocr_engine_mode: Tesseract.OEM.LSTM_ONLY,
+            load_system_dawg: 0,
+            load_freq_dawg: 0,
+            load_unambig_dawg: 0,
+            load_punc_dawg: 0,
+            load_number_dawg: 0,
+            load_fixed_length_dawgs: 0,
+            load_bigram_dawg: 0,
+            wordrec_enable_assoc: 0,
+            classify_enable_learning: 0,
+            classify_enable_adaptive_matcher: 0
+          });
+          
+          // 执行识别
+          const { data } = await tempWorker.recognize(processedBlob);
+          text = data.text;
+          
+          // 保存worker实例
+          worker = tempWorker;
+        }
+        
+        console.log('OCR结果:', text);
+        extractedText = text;
+        
+        // 更新UI
+        ocrProgress.textContent = '识别完成';
+        ocrProgress.className = 'badge badge-success';
+        ocrProgressBar.style.width = '100%';
+        
+        extractedTextEl.textContent = text;
+        recognitionResult.classList.remove('hidden');
+        noRecognitionMessage.classList.add('hidden');
+      } catch (err) {
+        console.error('OCR错误:', err);
+        ocrProgress.textContent = '识别失败';
+        ocrProgress.className = 'badge badge-danger';
+        alert('识别失败，请重试');
+      }
+    }
+    
+    // 处理评分
+    function handleScore() {
+      if (!extractedText) {
+        alert('请先上传图片并完成识别');
+        return;
+      }
+      
+      // 清空之前的评分结果
+      scoringResults = [];
+      let totalScoreValue = 0;
+      
+      // 对每个评价维度进行评分
+      scoringCriteria.forEach(dimension => {
+        dimension.indicators.forEach(indicator => {
+          // 计算得分
+          const score = calculateScore(extractedText, indicator.keywords, indicator.fullScore);
+          totalScoreValue += score;
+          
+          // 生成学生表现分析
+          const analysis = generateAnalysis(extractedText, indicator.keywords, indicator.fullScore, score);
+          
+          // 保存评分结果
+          scoringResults.push({
+            dimension: dimension.dimension,
+            indicator: indicator.name,
+            standard: indicator.standard,
+            analysis: analysis,
+            score: score,
+            fullScore: indicator.fullScore
+          });
+        });
+      });
+      
+      // 显示评分结果
+      displayScoringResults(totalScoreValue);
+      
+      // 生成修改意见
+      generateFeedback();
+      
+      // 显示评分结果区域
+      scoringResult.classList.remove('hidden');
+      
+      // 滚动到评分结果区域
+      scoringResult.scrollIntoView({ behavior: 'smooth' });
+    }
+    
+    // 计算得分
+    function calculateScore(text, keywords, fullScore) {
+      // 简单的关键词匹配评分逻辑
+      let matchCount = 0;
+      
+      keywords.forEach(keyword => {
+        // 检查文本中是否包含关键词
+        if (text.toLowerCase().includes(keyword.toLowerCase())) {
+          matchCount++;
+        }
+      });
+      
+      // 根据匹配到的关键词比例计算得分
+      const score = Math.round((matchCount / keywords.length) * fullScore);
+      return score;
+    }
+    
+    // 生成学生表现分析
+    function generateAnalysis(text, keywords, fullScore, score) {
+      const matchCount = keywords.filter(keyword => 
+        text.toLowerCase().includes(keyword.toLowerCase())
+      ).length;
+      
+      const matchRate = matchCount / keywords.length;
+      
+      if (matchRate >= 0.9) {
+        return '优秀，完全符合要求';
+      } else if (matchRate >= 0.7) {
+        return '良好，基本符合要求';
+      } else if (matchRate >= 0.5) {
+        return '一般，部分符合要求';
+      } else {
+        return '不足，需要改进';
+      }
+    }
+    
+    // 显示评分结果
+    function displayScoringResults(totalScoreValue) {
+      // 更新总得分
+      totalScore.textContent = totalScoreValue;
+      totalScoreBar.style.width = `${totalScoreValue}%`;
+      
+      // 根据总分设置颜色
+      if (totalScoreValue >= 90) {
+        totalScoreBar.className = 'bg-green-600 h-4 rounded-full';
+      } else if (totalScoreValue >= 70) {
+        totalScoreBar.className = 'bg-blue-600 h-4 rounded-full';
+      } else if (totalScoreValue >= 60) {
+        totalScoreBar.className = 'bg-yellow-600 h-4 rounded-full';
+      } else {
+        totalScoreBar.className = 'bg-red-600 h-4 rounded-full';
+      }
+      
+      // 清空表格
+      scoringTableBody.innerHTML = '';
+      
+      // 填充表格
+      scoringResults.forEach(result => {
+        const row = document.createElement('tr');
+        
+        // 设置得分单元格的样式
+        let scoreCellClass = 'text-green-600 font-medium';
+        if (result.score < result.fullScore * 0.7) {
+          scoreCellClass = 'text-red-600 font-medium';
+        } else if (result.score < result.fullScore * 0.9) {
+          scoreCellClass = 'text-yellow-600 font-medium';
+        }
+        
+        row.innerHTML = `
+          <td class="px-6 py-4 whitespace-nowrap">${result.dimension}</td>
+          <td class="px-6 py-4 whitespace-nowrap">${result.indicator}</td>
+          <td class="px-6 py-4">${result.standard}</td>
+          <td class="px-6 py-4">${result.analysis}</td>
+          <td class="px-6 py-4 whitespace-nowrap ${scoreCellClass}">
+            ${result.score} / ${result.fullScore}
+          </td>
+        ` ;
+        
+        scoringTableBody.appendChild(row);
+      });
+    }
+    
+    // 生成修改意见
+    function generateFeedback() {
+      let feedbackText = '<ul class="list-disc pl-5 space-y-2">';
+      
+      // 分析每个指标的得分情况，生成针对性的修改意见
+      scoringResults.forEach(result => {
+        if (result.score < result.fullScore * 0.9) {
+          let suggestion = '';
+          
+          switch (result.indicator) {
+            case '组件完整性':
+              suggestion = '请确保实验装置包含所有必要组件：H₂O₂+MnO₂（氧气源）、茭白块（实验材料）、酸性重铬酸钾（酒精检测）、溴麝香草酚蓝（CO₂检测）及四通阀/两通阀。';
+              break;
+            case '管路密封性与操作性':
+              suggestion = '请确保管路连接密封良好，气体/液体可定向流动，阀门开关设计便于控制实验流程。';
+              break;
+            case '实验组与对照组的区分度':
+              suggestion = '请设置三组实验：有氧组（通氧）、无氧组（不通氧）、空白对照组（煮熟茭白），以确保实验结果的可靠性。';
+              break;
+            case '单一变量控制':
+              suggestion = '请确保每组仅自变量（氧气有无、茭白活性）不同，其他条件（试剂、装置）保持一致。';
+              break;
+            case '试剂与检测目标的匹配度':
+              suggestion = '请确保试剂与检测目标正确匹配：H₂O₂+MnO₂用于产氧，酸性重铬酸钾用于检测酒精，溴麝香草酚蓝用于检测CO₂。';
+              break;
+            case '试剂添加的规范性':
+              suggestion = '请确保试剂添加规范，如酸性重铬酸钾需与茭白呼吸产物直接接触，以保证检测的有效性。';
+              break;
+            case '有氧组与空白对照组的氧气通入':
+              suggestion = '请明确操作要求：有氧组和空白对照组需通入氧气，无氧组不做处理。';
+              break;
+            case '实验流程的逻辑性':
+              suggestion = '请遵循"连接装置→控制氧气→检测产物"的逻辑流程，确保步骤无跳跃或遗漏。';
+              break;
+            default:
+              suggestion = '请根据评分标准完善实验方案。';
+          }
+          
+          feedbackText += `<li>${suggestion}</li>`;
+        }
+      });
+      
+      // 如果所有指标都得分较高，给出总体肯定的评价
+      if (feedbackText === '<ul class="list-disc pl-5 space-y-2">') {
+        feedbackText = '<p class="text-green-600 font-medium">恭喜！您的实验方案设计非常完善，符合所有评分标准。</p>';
+      } else {
+        feedbackText += '</ul>';
+      }
+      
+      feedback.innerHTML = feedbackText;
+    }
+    
+    // 处理重置
+    async function handleReset() {
+      // 重置表单
+      imageUpload.value = '';
+      
+      // 重置UI
+      imagePreview.innerHTML = '<p class="text-gray-500 text-center">上传图片后将显示在这里</p>';
+      ocrStatus.classList.add('hidden');
+      recognitionResult.classList.add('hidden');
+      noRecognitionMessage.classList.remove('hidden');
+      scoringResult.classList.add('hidden');
+      
+      // 重置变量
+      extractedText = '';
+      scoringResults = [];
+      
+      // 终止worker并重新创建
+      if (worker) {
+        await worker.terminate();
+        worker = null;
+        
+        // 重新预加载worker
+        try {
+          worker = await Tesseract.createWorker('chi_sim', 1);
+          await worker.setParameters({
+            tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+            tessedit_ocr_engine_mode: Tesseract.OEM.LSTM_ONLY,
+            load_system_dawg: 0,
+            load_freq_dawg: 0,
+            load_unambig_dawg: 0,
+            load_punc_dawg: 0,
+            load_number_dawg: 0,
+            load_fixed_length_dawgs: 0,
+            load_bigram_dawg: 0,
+            wordrec_enable_assoc: 0,
+            classify_enable_learning: 0,
+            classify_enable_adaptive_matcher: 0
+          });
+        } catch (error) {
+          console.error('重置时预加载失败:', error);
+        }
+      }
+    }
+    
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
